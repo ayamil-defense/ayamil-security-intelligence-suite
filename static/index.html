@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Ayamil Security Intelligence Suite</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head><body>
+<a class="skip" href="#workspace">Skip to evidence workspace</a>
+<aside class="sidebar" aria-label="Module navigation">
+  <div class="brand"><div class="logo" aria-hidden="true">A<span></span></div><div><b>AYAMIL<span class="blue">.</span></b><small>SECURITY ENGINEERING</small></div></div>
+  <div class="nav-label">01 / DOMAIN &amp; MAIL</div>
+  <nav id="modules" aria-label="Analysis modules">
+    <button data-module="domain" aria-current="page"><span class="nav-icon">D</span>Domain intelligence<span class="nav-idx">01</span></button>
+    <button data-module="public_lookup"><span class="nav-icon">↗</span>Public DNS / RDAP<span class="nav-idx">02</span></button>
+    <button data-module="email_dns"><span class="nav-icon">@</span>Mail authentication<span class="nav-idx">03</span></button>
+    <button data-module="headers"><span class="nav-icon">H</span>Message headers<span class="nav-idx">04</span></button>
+    <div class="nav-label nested">02 / SIGNAL ANALYSIS</div>
+    <button data-module="url"><span class="nav-icon">U</span>URL &amp; spoofing<span class="nav-idx">05</span></button>
+    <button data-module="tls"><span class="nav-icon">T</span>TLS certificate<span class="nav-idx">06</span></button>
+    <button data-module="http_headers"><span class="nav-icon">W</span>HTTP headers<span class="nav-idx">07</span></button>
+    <div class="nav-label nested">03 / INTEGRITY &amp; REPORT</div>
+    <button data-module="hash"><span class="nav-icon">#</span>SHA-256 verification<span class="nav-idx">08</span></button>
+    <button data-module="manifest"><span class="nav-icon">≡</span>Manifest comparison<span class="nav-idx">09</span></button>
+    <button data-module="ioc"><span class="nav-icon">◎</span>Exact indicator match<span class="nav-idx">10</span></button>
+    <button data-module="report"><span class="nav-icon">R</span>Evidence report<span class="nav-idx">11</span></button>
+  </nav>
+  <section class="sidebar-status"><span class="nav-label">RUNTIME</span><p id="sidebarStatus"><span class="indicator offline"></span> Connecting locally…</p><p id="lookupState">Checking public provider mode</p><small>Local session. No raw evidence stored by service.</small></section>
+  <div class="sidebar-foot">AYAMIL DEFENSE <span id="version">—</span></div>
+</aside>
+<main id="workspace">
+  <header class="topbar"><span class="breadcrumb">INTELLIGENCE <span>/</span> EVIDENCE WORKSPACE</span><div class="top-status"><span class="state-dot" id="healthDot"></span><span id="topStatus">Connecting</span><button id="resetSession" type="button" class="quiet">Reset session</button></div></header>
+  <section class="intro"><div><span class="eyebrow"><i></i> DEFENSIVE OPERATIONS / SINGLE SCOPE</span><h1>Security intelligence<span class="blue">.</span></h1><p>Review authorized evidence, surface concrete findings, export a redacted report.</p></div><div class="intro-badge"><span>LOCAL</span><b>10</b><small>ANALYSIS MODULES</small></div></section>
+  <section class="scope panel" aria-labelledby="scopeTitle"><div class="panel-top"><h2 id="scopeTitle">Scope &amp; authorization</h2><span class="label">REQUIRED</span></div><div class="scope-grid"><label class="field">Authorized domain<input id="scopeDomain" placeholder="example.test" maxlength="253" autocomplete="off" spellcheck="false" required></label><label class="check"><input id="authorized" type="checkbox"> <span>I own or have explicit authorization to review this organization's evidence.<small>One domain per review; raw evidence stays in this session by default.</small></span></label></div></section>
+  <section class="metrics" aria-label="Observed analysis totals">
+    <div><span>COMPLETED REVIEWS</span><strong id="mRuns">0</strong><small>Current session</small></div>
+    <div><span>ATTENTION</span><strong class="attention" id="mAttention">0</strong><small>Needs investigation</small></div>
+    <div><span>REVIEW</span><strong class="amber" id="mReview">0</strong><small>Evidence requires context</small></div>
+    <div><span>OBSERVED</span><strong class="cyan" id="mObserved">0</strong><small>Not a security guarantee</small></div>
+  </section>
+  <div class="workspace-grid" id="analysisView">
+    <section class="panel input-panel" aria-labelledby="moduleTitle"><div class="panel-top"><span class="section-num" id="moduleIndex">01</span><span class="label" id="moduleMode">OFFLINE</span></div><h2 id="moduleTitle">Domain intelligence</h2><p id="moduleDesc" class="muted"></p>
+      <div id="payloadControls"><label class="field" id="payloadLabel" for="payload">Evidence input</label><div class="filebar"><button type="button" class="small" id="loadExample">Load synthetic example</button><label class="upload small">Import file<input type="file" id="importFile" accept=".json,.txt,.pem,.crt,.eml"></label><button type="button" class="small" id="clearInput">Clear input</button></div><textarea id="payload" rows="12" maxlength="65536" spellcheck="false" autocomplete="off" aria-describedby="inputHint"></textarea><p id="inputHint" class="hint"></p></div>
+      <div id="hashControls" hidden><label class="field">File (max 1 MiB)<input id="hashFile" type="file"></label><label class="field">Expected SHA-256<input id="expectedHash" maxlength="64" autocomplete="off" spellcheck="false"></label><button class="small" id="hashDemo" type="button">Use synthetic bytes</button><p id="hashHint" class="hint">A matching digest does not prove origin or safety.</p></div>
+      <div id="publicControls" hidden><p id="publicAvailability" class="notice"></p><label class="check"><input id="publicConsent" type="checkbox"><span>Allow this domain and its fixed DMARC name to be sent to Google Public DNS. I understand the provider sees my network request.</span></label><label class="check"><input id="includeRdap" type="checkbox"><span>Also allow exact .com/.net registration metadata lookup with Verisign. Contact fields are discarded.</span></label><div class="info-box">One public domain per launcher session · 60-second batch limit · no address or endpoint lookup · no subdomain discovery. Offline mode is the default.</div></div>
+      <div class="actions"><button id="runAnalysis" type="button" class="primary">Run evidence review <span aria-hidden="true">→</span></button><span id="busy" aria-live="polite">Ready</span></div><p id="error" role="alert" class="error" hidden></p>
+    </section>
+    <section class="panel results" aria-labelledby="resultsTitle"><div class="panel-top"><h2 id="resultsTitle">Review output</h2><span class="label" id="resultState">AWAITING INPUT</span></div><div id="emptyState"><div class="empty-mark" aria-hidden="true"><span></span><span></span><span></span></div><h3>No evidence reviewed yet</h3><p>Load a synthetic example or import your own authorized evidence, then run the selected module.</p></div><div id="resultBody" hidden><h3 id="resultTitle">Findings</h3><div id="resultFacts" class="facts"></div><div id="checks" class="checks"></div><div id="localDetails" hidden class="details"><h4>Local-only detail · omitted from export</h4><dl id="detailList"></dl></div><p class="notice" id="limits"></p></div></section>
+  </div>
+  <section id="reportView" class="panel report-view" hidden><div class="panel-top"><h2>Evidence report</h2><span class="label">REDACTED / SESSION ONLY</span></div><p class="muted">Exports omit domain names, addresses, header values, file names, paths, digests and raw evidence. The report is not a security certification.</p><div class="export-row"><button id="exportJson" class="primary" disabled>Export JSON</button><button id="exportHtml" class="secondary" disabled>Export HTML</button><button id="clearReports" class="quiet" disabled>Clear reports</button></div><div id="reportList"></div></section>
+  <section class="panel console" aria-labelledby="consoleTitle"><div class="panel-top"><h2 id="consoleTitle">Session console</h2><span class="label">REAL EVENTS / NO RAW VALUES</span></div><ol id="consoleLog" aria-live="polite"></ol></section>
+  <footer>AUTHORIZED EVIDENCE ONLY <span>•</span> NOT A SCANNER <span>•</span> NOT A SAFETY VERDICT</footer>
+</main></body></html>
