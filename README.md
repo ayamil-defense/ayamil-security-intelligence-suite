@@ -1,12 +1,16 @@
 # Ayamil Security Intelligence Suite
 
-**Defensive evidence workspace · Python · Local GUI · v1.0.0-rc1**
+**Defensive evidence workspace · Python · Local GUI · v1.0.0-rc2**
 
 A dedicated engineering console for reviewing **one organization domain you own or have explicit permission to assess**. The suite combines a Python analysis backend, an accessible local browser GUI and redacted, session-only reports. It is not a vulnerability scanner, address/email discovery service, phishing verdict service, or security certification.
 
 ## Actual application screenshots
 
-These are runtime screenshots from the Python loopback GUI using **only the bundled synthetic examples** (`example.test`, `sample.invalid`, and RFC documentation-address syntax). They are not mockups, and they do not represent a real organization or network.
+### Snapshot drift review (new in rc2)
+
+![Actual local snapshot drift analysis with synthetic evidence](docs/screenshots/snapshot-drift-desktop.jpg)
+
+The original domain, URL and mobile screenshots below are from the initial rc1 design, retained as a reference. These are runtime screenshots from the Python loopback GUI using **only the bundled synthetic examples** (`example.test`, `sample.invalid`, and RFC documentation-address syntax). They are not mockups, and they do not represent a real organization or network.
 
 ### Domain evidence workspace
 
@@ -61,6 +65,7 @@ Start with **Load synthetic example**, read the declaration, explicitly confirm 
 | SHA-256 verification | One explicitly selected file up to 1 MiB and expected digest | SHA-256 byte comparison | File scanning, malware or provenance verdict |
 | Manifest comparison | Two lists of logical labels and SHA-256 declarations (max 128 each) | Counts of added, removed and changed declarations | Filesystem reads, directory scans, repair or origin verification |
 | Exact indicator match | One candidate + max 128 user-provided same-type indicators | Exact canonical domain, IPv4/IPv6, SHA-256 comparison | Threat feed fetch, reputation, fuzzy patterns, bulk enrichment |
+| Snapshot drift | Exactly two manually prepared snapshots of the same explicitly authorized scope | 13 fixed DNS/mail/RDAP/hosting fields, declaration differences and evidence coverage gaps | External lookup, finding hidden data, policy equivalence, actual changes or security verdicts |
 | Evidence report | Completed redacted local results | JSON and standalone HTML export, explicit download | Cloud sync, automatic transmission, persistent database |
 
 Finding labels intentionally mean **observed**, **review**, **attention**, or **unknown**. “Observed” is an evidence statement, not a pass/certification. Empty or unavailable evidence is distinguished from proof of safety. User-provided sources can be stale, incomplete or forged.
@@ -108,6 +113,21 @@ Exact indicator example:
 {"type":"domain","candidate":"sample.invalid","indicators":["sample.invalid","example.test"]}
 ```
 
+### Snapshot drift review (offline)
+
+Use the same snapshot schema shown above for **both** `baseline` and `candidate`, as one JSON object:
+
+```json
+{
+  "baseline": {"domain":"example.test","captured_on":"2026-12-29","dns":{"mx_count":2,"spf":["v=spf1 -all"],"dmarc":[]}},
+  "candidate": {"domain":"example.test","captured_on":"2026-12-30","dns":{"mx_count":1,"spf":["v=spf1 ~all"]}}
+}
+```
+
+Dates are illustrative; replace them with approved actual capture dates (not future dates). The candidate date must be on or after the baseline; both domain names must match the single authorized scope. Same-day chronological ordering and original source provenance cannot be authenticated.
+
+The 13 fixed comparisons cover MX count, CAA count, DNSSEC assertion, SPF, DMARC and DKIM supplied records; declared registration/expiration dates and status records; and the four supplied hosting metadata fields. The module separates **changed**, **unchanged**, **coverage gained**, **coverage lost**, and **unavailable in both snapshots**. Missing or null evidence is not a removal or negative assertion. An explicit empty list or zero count is supplied evidence. Lists are exact unordered multisets, so rearrangement is ignored but duplicate changes are retained; dates and IP syntax are canonicalized. No raw domain, address, ASN, record values, date strings or other identifiers are included in counts or findings. Changed declarations are review cues, not an assessment of policy strength, live configuration, compromise or vulnerability. No new network or filesystem access is involved; report generation uses the existing local session and redacted export.
+
 Message/HTTP module samples are available directly in the GUI. The bundled TLS certificate is a self-signed synthetic public certificate; no private key is included, and its chain is not trusted by the suite. For file integrity, use your trusted expected SHA-256 obtained separately through an authorized source. A hash can match malicious data too; it is not a malware check.
 
 ## Local privacy and threat model
@@ -134,7 +154,12 @@ python tests/browser_qa.py
 
 Or set `CHROMIUM_PATH` to an installed Chromium executable. Browser QA uses only synthetic input, no outbound provider requests; the public path is tested with injected fake responses. It exercises every offline module at desktop and mobile sizes, verifies export redaction, authorization resets, offline public mode, and captures genuine screenshots in `docs/screenshots/`. Do not replace the synthetic fixtures with confidential real data when publishing screenshots.
 
-Recorded local release-candidate checks: 62 unit/integration tests and 35 GUI scenarios, Python 3.12 with cryptography 50.0.0. CI is included for Windows/Linux and Python 3.11/3.12. CI status is separate from local results; no live public lookup performance or production reliability claim is made.
+Recorded rc2 local checks: 85 unit/integration tests and 39 GUI scenarios using only synthetic evidence, cryptography 50.0.0. The optional GUI runner supports SCREENSHOT_DIR for an isolated capture directory. CI is included for Windows/Linux and Python 3.11/3.12. CI status is separate from local results; no live public lookup performance or production reliability claim is made.
+
+## Release history
+
+- **1.0.0-rc2** — Adds bounded offline snapshot drift review, redacted comparison results, a synthetic GUI example, chronology and missing-evidence checks, and 23 new unit/loopback tests. Existing provider mode remains opt-in and unchanged.
+- **1.0.0-rc1** — Initial local defensive evidence workspace.
 
 ## Repository layout
 

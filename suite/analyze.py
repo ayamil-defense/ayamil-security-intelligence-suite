@@ -11,6 +11,7 @@ from email import policy
 from email.parser import HeaderParser
 from urllib.parse import urlsplit
 import unicodedata
+from collections import Counter
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -186,6 +187,85 @@ def email_dns(raw,scope):
     return report('email_dns',{'spf_record_count':len(spf),'dmarc_record_count':len(dmarc),'dkim_record_count':len(dkim),'capture_age_days':(date.today()-captured).days},[spf_check(spf),dmarc_check(dmarc),inspect_dkim(dkim)],'Only supplied policy records are examined; SPF expansion, DNS authenticity, DKIM signatures and DMARC alignment are not verified.')
 
 
+
+# Fixed schema only. No arbitrary field names, evidence paths or external lookup.
+DRIFT_FIELDS = (
+    ('dns', 'mx_count', 'MX count'),
+    ('dns', 'caa_count', 'CAA count'),
+    ('dns', 'dnssec_validated', 'DNSSEC validation declaration'),
+    ('dns', 'spf', 'SPF declarations'),
+    ('dns', 'dmarc', 'DMARC declarations'),
+    ('dns', 'dkim', 'DKIM public-record declarations'),
+    ('rdap', 'registered_on', 'Declared registration date'),
+    ('rdap', 'expires_on', 'Declared expiration date'),
+    ('rdap', 'statuses', 'Registration status declarations'),
+    ('hosting', 'ip', 'Supplied hosting address'),
+    ('hosting', 'asn', 'Supplied hosting ASN'),
+    ('hosting', 'registry', 'Supplied registry label'),
+    ('hosting', 'country_code', 'Supplied country-code declaration'),
+)
+
+
+def snapshot_drift(raw, scope):
+    """Compare two bounded manual snapshots without exporting their values.
+
+    Missing evidence is not equivalent to an explicit empty list or zero count.
+    A changed declaration merits human review, not a vulnerability verdict.
+    """
+    raw = mapping(raw, {'baseline', 'candidate'}, {'baseline', 'candidate'})
+    before, _, first_date, *_ = parse_snapshot(raw['baseline'], scope)
+    after, _, second_date, *_ = parse_snapshot(raw['candidate'], scope)
+    need(second_date >= first_date, 'Candidate capture cannot precede the baseline.')
+    missing = object()
+
+    def declared(snap, group, field):
+        value = snap.get(group, {}).get(field, missing)
+        # Null DNSSEC evidence means unavailable, not a false assertion.
+        if value is missing or value is None:
+            return missing
+        if isinstance(value, list):
+            # Compare multisets, retaining duplicate-record evidence while
+            # ignoring presentation order. Do not interpret policy semantics.
+            return Counter(value)
+        if group == 'rdap' and field in ('registered_on', 'expires_on'):
+            return iso_date(value)
+        if group == 'hosting' and field == 'ip':
+            return ipaddress.ip_address(value)
+        return value
+
+    counts = {name: 0 for name in ('changed', 'unchanged', 'coverage_gained',
+                                   'coverage_lost', 'unavailable_both')}
+    changed_groups = {group: 0 for group in ('dns', 'rdap', 'hosting')}
+    checks = []
+    for group, field, label in DRIFT_FIELDS:
+        a = declared(before, group, field)
+        b = declared(after, group, field)
+        if a is missing and b is missing:
+            state, level, why = 'unavailable_both', 'unknown', 'Not supplied in either snapshot. No comparison is possible.'
+        elif a is missing:
+            state, level, why = 'coverage_gained', 'observed', 'Evidence supplied only in candidate. No baseline value to compare.'
+        elif b is missing:
+            state, level, why = 'coverage_lost', 'unknown', 'Evidence absent in candidate. This is a coverage gap, not proof of removal.'
+        elif a == b:
+            state, level, why = 'unchanged', 'observed', 'Supplied declarations match under the documented comparison rules.'
+        else:
+            state, level, why = 'changed', 'review', 'Supplied declarations differ. Review the original authorized evidence and intended change.'
+            changed_groups[group] += 1
+        counts[state] += 1
+        checks.append(triage(f'drift-{group}-{field}', level, label, why))
+
+    facts = {
+        'capture_gap_days': (second_date - first_date).days,
+        'baseline_age_days': (date.today() - first_date).days,
+        'candidate_age_days': (date.today() - second_date).days,
+        'fixed_fields': len(DRIFT_FIELDS),
+        'comparable_fields': counts['changed'] + counts['unchanged'],
+        **counts,
+        **{f'{group}_changed_fields': count for group, count in changed_groups.items()},
+    }
+    return report('snapshot_drift', facts, checks,
+                  'Compares two imported, same-scope declarations only. Missing or null evidence is not an observed removal; explicit empty lists and zero counts are supplied evidence. Record lists are unordered exact multisets (duplicates retained), dates and IP syntax are canonicalized. Same-day capture order and source provenance are not verified. Changes are review cues, not confirmed security regressions, operational changes or vulnerability findings. No raw values, dates, records, domain, address or network data are exported.')
+
 def header_input(raw):
     raw=text(raw); need(raw and '\x00' not in raw and all(ord(c)>=32 or c in '\r\n\t' for c in raw),'Invalid header text.')
     lines=raw.replace('\r\n','\n').split('\n'); need(len(lines)<=256 and all(len(x)<=8192 for x in lines),'Too many or oversized header lines.')
@@ -349,7 +429,7 @@ def dispatch(request):
     data=mapping(request,{'module','domain','authorized','payload','expected'},{'module','domain','authorized','payload'})
     need(data['authorized'] is True,'Confirm review is for your own or explicitly authorized organization assets.')
     scope=domain(data['domain']); module=data['module']; payload=data['payload']
-    if isinstance(payload,str) and isinstance(module,str) and module in ('domain','email_dns','manifest','ioc'): payload=strict_json(payload)
-    handlers={'domain':lambda:domain_snapshot(payload,scope),'email_dns':lambda:email_dns(payload,scope),'headers':lambda:message_headers(payload,scope),'url':lambda:url_analysis(payload,scope),'tls':lambda:cert_metadata(payload,scope),'http_headers':lambda:http_headers(payload),'hash':lambda:verify_hash(payload,data.get('expected')),'manifest':lambda:compare_manifest(payload),'ioc':lambda:ioc_match(payload)}
+    if isinstance(payload,str) and isinstance(module,str) and module in ('domain','email_dns','manifest','ioc','snapshot_drift'): payload=strict_json(payload)
+    handlers={'domain':lambda:domain_snapshot(payload,scope),'email_dns':lambda:email_dns(payload,scope),'headers':lambda:message_headers(payload,scope),'url':lambda:url_analysis(payload,scope),'tls':lambda:cert_metadata(payload,scope),'http_headers':lambda:http_headers(payload),'hash':lambda:verify_hash(payload,data.get('expected')),'manifest':lambda:compare_manifest(payload),'ioc':lambda:ioc_match(payload),'snapshot_drift':lambda:snapshot_drift(payload,scope)}
     need(isinstance(module,str) and module in handlers,'Unsupported evidence module.')
     return handlers[module]()
