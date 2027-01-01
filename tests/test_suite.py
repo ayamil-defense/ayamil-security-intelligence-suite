@@ -41,6 +41,17 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(InputError): analyze('domain','{"domain":"example.test","domain":"other.test","dns":{}}')
     def test_snapshot_infinity(self):
         with self.assertRaises(InputError): analyze('domain','{"dns":NaN}')
+    def test_policy_count_missing_vs_empty(self):
+        r=analyze('email_dns',snapshot(dns={'spf':[]}))['report']
+        self.assertEqual(r['facts']['spf_record_count'],0)
+        self.assertIsNone(r['facts']['dmarc_record_count'])
+        self.assertIsNone(r['facts']['dkim_record_count'])
+        self.assertIn('explicitly empty',r['checks'][0]['rationale'])
+        self.assertIn('unavailable',r['checks'][1]['rationale'])
+        self.assertTrue(all(c['level']=='unknown' for c in r['checks']))
+    def test_rdap_status_count_missing_vs_empty(self):
+        self.assertIsNone(analyze('domain',snapshot(rdap={}))['report']['facts']['rdap_status_count'])
+        self.assertEqual(analyze('domain',snapshot(rdap={'statuses':[]}))['report']['facts']['rdap_status_count'],0)
     def test_spf_fail(self): self.assertEqual(level(analyze('email_dns',snapshot()),'spf'),'observed')
     def test_spf_unrestricted(self): self.assertEqual(level(analyze('email_dns',snapshot(dns={'spf':['v=spf1 +all']})),'spf'),'attention')
     def test_spf_multiple(self): self.assertEqual(level(analyze('email_dns',snapshot(dns={'spf':['v=spf1 -all','v=spf1 ~all']})),'spf'),'attention')

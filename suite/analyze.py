@@ -123,7 +123,7 @@ def domain_snapshot(raw, scope):
         checks.append(triage('registration-expiry','attention' if expiry<0 else 'review' if expiry<=30 else 'observed','Declared domain expiration','Expired according to imported date.' if expiry<0 else 'Expiration within 30 days; confirm with registrar.' if expiry<=30 else 'Declared expiration is more than 30 days away.'))
     else: checks.append(triage('registration-expiry','unknown','Declared domain expiration','No date supplied.'))
     checks.append(triage('hosting','observed' if hosting else 'unknown','Hosting metadata','User-provided address/registry metadata parsed; no location, ownership or network access verified.' if hosting else 'No hosting metadata supplied.'))
-    return report('domain',{'capture_age_days':age,'mx_count':c['mx_count'],'caa_count':c['caa_count'],'rdap_status_count':len(statuses),'days_to_declared_expiry':expiry,'hosting_evidence_present':bool(hosting),'hosting_address_class':kind}, checks,'Imported DNS/RDAP/hosting counts are not a live lookup, ownership proof or vulnerability scan.')
+    return report('domain',{'capture_age_days':age,'mx_count':c['mx_count'],'caa_count':c['caa_count'],'rdap_status_count':len(statuses) if 'statuses' in rdap else None,'days_to_declared_expiry':expiry,'hosting_evidence_present':bool(hosting),'hosting_address_class':kind}, checks,'Imported DNS/RDAP/hosting counts are not a live lookup, ownership proof or vulnerability scan.')
 
 
 def tags(value):
@@ -183,8 +183,18 @@ def inspect_dkim(records):
 
 
 def email_dns(raw,scope):
-    _,_,captured,_,_,spf,dmarc,dkim,*_=parse_snapshot(raw,scope)
-    return report('email_dns',{'spf_record_count':len(spf),'dmarc_record_count':len(dmarc),'dkim_record_count':len(dkim),'capture_age_days':(date.today()-captured).days},[spf_check(spf),dmarc_check(dmarc),inspect_dkim(dkim)],'Only supplied policy records are examined; SPF expansion, DNS authenticity, DKIM signatures and DMARC alignment are not verified.')
+    _,dns,captured,_,_,spf,dmarc,dkim,*_=parse_snapshot(raw,scope)
+    checks=[spf_check(spf),dmarc_check(dmarc),inspect_dkim(dkim)]
+    records={'spf':spf,'dmarc':dmarc,'dkim':dkim}
+    for check in checks:
+        code=check['code']
+        if code not in dns:
+            check['rationale']='No declaration list was supplied; evidence is unavailable.'
+        elif not records[code]:
+            check['rationale']='The imported declaration list was explicitly empty; actual DNS absence is not verified.'
+    facts={f'{key}_record_count':len(value) if key in dns else None for key,value in records.items()}
+    facts['capture_age_days']=(date.today()-captured).days
+    return report('email_dns',facts,checks,'Only supplied policy records are examined; null count means unavailable, zero means an explicitly empty imported list. SPF expansion, DNS authenticity, DKIM signatures and DMARC alignment are not verified.')
 
 
 

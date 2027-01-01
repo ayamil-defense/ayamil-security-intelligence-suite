@@ -1,6 +1,6 @@
 # Ayamil Security Intelligence Suite
 
-**Defensive evidence workspace · Python · Local GUI · v1.0.0-rc2**
+**Defensive evidence workspace · Python · Local GUI · v1.0.0-rc3**
 
 A dedicated engineering console for reviewing **one organization domain you own or have explicit permission to assess**. The suite combines a Python analysis backend, an accessible local browser GUI and redacted, session-only reports. It is not a vulnerability scanner, address/email discovery service, phishing verdict service, or security certification.
 
@@ -158,6 +158,7 @@ Recorded rc2 local checks: 85 unit/integration tests and 39 GUI scenarios using 
 
 ## Release history
 
+- **1.0.0-rc3** — Offline domain and email DNS counts distinguish unavailable evidence (null) from explicitly empty declarations (zero). Neither establishes real DNS absence; reasons are redacted.
 - **1.0.0-rc2** — Adds bounded offline snapshot drift review, redacted comparison results, a synthetic GUI example, chronology and missing-evidence checks, and 23 new unit/loopback tests. Existing provider mode remains opt-in and unchanged.
 - **1.0.0-rc1** — Initial local defensive evidence workspace.
 
