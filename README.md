@@ -1,12 +1,18 @@
 # Ayamil Security Intelligence Suite
 
-**Defensive evidence workspace · Python · Local GUI · v1.0.0-rc3**
+**Defensive evidence workspace · Python · Local GUI · v1.0.0-rc4**
 
 A dedicated engineering console for reviewing **one organization domain you own or have explicit permission to assess**. The suite combines a Python analysis backend, an accessible local browser GUI and redacted, session-only reports. It is not a vulnerability scanner, address/email discovery service, phishing verdict service, or security certification.
 
 ## Actual application screenshots
 
-### Snapshot drift review (new in rc2)
+### Redacted report history (rc4)
+
+![Actual local session report with redacted fact summaries, limits and retention status](docs/screenshots/report-history-desktop.jpg)
+
+<img src="docs/screenshots/report-history-mobile.jpg" width="390" alt="Actual mobile report history with redacted facts and retained-review status">
+
+### Snapshot drift review (rc2)
 
 ![Actual local snapshot drift analysis with synthetic evidence](docs/screenshots/snapshot-drift-desktop.jpg)
 
@@ -49,7 +55,7 @@ Windows PowerShell (no execution-policy change needed):
 
 Open the exact printed URL: **http://127.0.0.1:8765/**. Use `--port 8766` if needed. Ctrl+C stops the service. The GUI is local-loopback-only, never binds to LAN/public interfaces, and uses no external scripts, fonts or telemetry. Dependency installation may require an approved package source. The analyzer itself works offline by default.
 
-Start with **Load synthetic example**, read the declaration, explicitly confirm scope authorization, then select **Run evidence review**. Navigate modules in the left sidebar. **Evidence report** shows session summaries and exports redacted JSON or standalone HTML. Switching the domain clears prior reviews and authorization. Reset clears browser-local session data; restart clears an active public lookup lock. Browser reload also clears results. Reports are not automatically saved.
+For real authorized offline evidence, set the scope first, read the declaration, explicitly confirm scope authorization and provide the bounded evidence. To practice with synthetic evidence, select **Load synthetic example** (this chooses the synthetic scope), confirm its authorization, then select **Run evidence review**. Navigate modules in the left sidebar. **Evidence report** shows redacted facts, finding counts, findings and the limitations of each retained review. JSON and standalone HTML are explicit exports. Changing the scope clears the previous raw input, pending read, selected file, expected digest, local detail, reports, review numbering and authorization; set the scope before importing evidence. Module switches and Clear input invalidate pending local reads and remove current input/output; editing the evidence or loading another input invalidates older reads. Reset clears browser-local session data; restart clears an active public lookup lock. Browser reload also clears results. Reports are not automatically saved. See the [local workflow guide](docs/LOCAL-WORKFLOW.md).
 
 ## Implemented modules
 
@@ -67,6 +73,12 @@ Start with **Load synthetic example**, read the declaration, explicitly confirm 
 | Exact indicator match | One candidate + max 128 user-provided same-type indicators | Exact canonical domain, IPv4/IPv6, SHA-256 comparison | Threat feed fetch, reputation, fuzzy patterns, bulk enrichment |
 | Snapshot drift | Exactly two manually prepared snapshots of the same explicitly authorized scope | 13 fixed DNS/mail/RDAP/hosting fields, declaration differences and evidence coverage gaps | External lookup, finding hidden data, policy equivalence, actual changes or security verdicts |
 | Evidence report | Completed redacted local results | JSON and standalone HTML export, explicit download | Cloud sync, automatic transmission, persistent database |
+
+### Bounded local review history (rc4)
+
+The console retains only the **latest 30 completed redacted reviews** in memory. Failed or canceled reviews are excluded. The metric cards count retained reviews and their findings, not all-time outcomes. Evidence report shows retained capacity, total completed since a scope/history reset and the number of oldest reviews automatically discarded by this limit. Clear reports, changing the scope and Reset session reset the review numbering and retention counters. Clear input alone does not remove completed redacted history.
+
+The JSON export keeps schema version 1 and its existing `reviews` array, with an additive `history` object: `limit`, `retained_reviews`, `completed_reviews_since_clear`, `discarded_by_limit`. The HTML export and report screen show the same retention and evidence limitations; Boolean facts are rendered Yes/No and missing facts as Not supplied. JSON preserves native Boolean/null values. No raw payload, local detail, filename or digest is added to the report.
 
 Finding labels intentionally mean **observed**, **review**, **attention**, or **unknown**. “Observed” is an evidence statement, not a pass/certification. Empty or unavailable evidence is distinguished from proof of safety. User-provided sources can be stale, incomplete or forged.
 
@@ -133,7 +145,7 @@ Message/HTTP module samples are available directly in the GUI. The bundled TLS c
 ## Local privacy and threat model
 
 - Scope is explicit, not inferred. This tool is for your own or authorized organization evidence; do not use it for third-party contact/identity tracking, private or unauthorized network reconnaissance, exploit testing, credential or leak collection.
-- Raw input remains in the browser and passes through the Python loopback analyzer in memory. It is not logged, automatically written to disk, transmitted to external services, or included in reports. The only optional outbound path is the bounded domain-name lookup described above; all other analyzers never use network I/O. The browser uses same-origin requests and memory only; browser extensions, OS memory, crash dumps, downloaded reports and trusted device access remain your responsibility.
+- Raw input remains in the browser and passes through the Python loopback analyzer in memory. In rc4, late completion or failure of a superseded local file/certificate-example read cannot repopulate the active workspace or overwrite newer evidence. This is UI isolation, not secure memory erasure. Raw input is not logged, automatically written to disk, transmitted to external services, or included in reports. The only optional outbound path is the bounded domain-name lookup described above; all other analyzers never use network I/O. The browser uses same-origin requests and memory only; browser extensions, OS memory, crash dumps, downloaded reports and trusted device access remain your responsibility.
 - Reports deliberately omit domain, address, IP, URL, header, cookie, names, path, label, raw evidence, file names and digest values; SHA-256/fingerprint are displayed separately as local-only detail. Review an export before sharing; the aggregate facts can still be sensitive in context.
 - No public/LAN listener. Strict Host/Origin checks, fixed route table, bounded JSON body, unique-key parsing, no CORS, CSP, no-cache and frame protection reduce exposure. Use on a trusted local machine, not as a multi-user production application or remote security boundary. No arbitrary file paths or directory browsing are accepted by the server.
 - No account/password search, breach lookup, leak databases, social identification, hidden data collection, automated remediation, port scan, endpoint probing or attack features. If breach exposure evidence is needed, acquire only an authorized official verified-domain export independently and retain it separately; this release does not ingest breach data.
@@ -154,10 +166,11 @@ python tests/browser_qa.py
 
 Or set `CHROMIUM_PATH` to an installed Chromium executable. Browser QA uses only synthetic input, no outbound provider requests; the public path is tested with injected fake responses. It exercises every offline module at desktop and mobile sizes, verifies export redaction, authorization resets, offline public mode, and captures genuine screenshots in `docs/screenshots/`. Do not replace the synthetic fixtures with confidential real data when publishing screenshots.
 
-Recorded rc2 local checks: 85 unit/integration tests and 39 GUI scenarios using only synthetic evidence, cryptography 50.0.0. The optional GUI runner supports SCREENSHOT_DIR for an isolated capture directory. CI is included for Windows/Linux and Python 3.11/3.12. CI status is separate from local results; no live public lookup performance or production reliability claim is made.
+Recorded rc4 local checks: 87 unit/integration tests and 59 GUI scenarios using only synthetic evidence, cryptography 50.0.0. The new GUI cases use deterministic delayed synthetic file/example reads, scope and input reset, rejected imports, stale digest-result clearing, retained-history eviction, redaction and matching JSON/HTML report semantics. The optional GUI runner supports SCREENSHOT_DIR for an isolated capture directory. CI is included for Windows/Linux and Python 3.11/3.12. CI status is separate from local results; no live public lookup performance or production reliability claim is made.
 
 ## Release history
 
+- **1.0.0-rc4** — Prevents stale local-read completion from repopulating newer scope or module; clears input, authorization, review details and history on scope changes; reports complete redacted facts/findings/limits and explicit 30-review retention accounting. Adds 20 synthetic GUI scenarios and real report screenshots. No provider, network, evidence analyzer or target scope changes.
 - **1.0.0-rc3** — Offline domain and email DNS counts distinguish unavailable evidence (null) from explicitly empty declarations (zero). Neither establishes real DNS absence; reasons are redacted.
 - **1.0.0-rc2** — Adds bounded offline snapshot drift review, redacted comparison results, a synthetic GUI example, chronology and missing-evidence checks, and 23 new unit/loopback tests. Existing provider mode remains opt-in and unchanged.
 - **1.0.0-rc1** — Initial local defensive evidence workspace.
@@ -172,6 +185,7 @@ suite/server.py         # loopback server and request boundary
 static/                # local HTML/CSS/JS GUI and icon
 fixtures/              # synthetic public certificate
  tests/                # unit/integration and actual browser QA
+ docs/LOCAL-WORKFLOW.md # offline use and report retention guide
  docs/screenshots/     # genuine synthetic runtime captures
  .github/workflows/    # unit test matrix
 ```
